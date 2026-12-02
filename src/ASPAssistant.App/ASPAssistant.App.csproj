@@ -62,7 +62,7 @@
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\data\enemy-maps\*.png" Link="data\enemy-maps\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\..\data\boss-routes\*.jpg" Link="data\boss-routes\%(Filename)%(Extension)"
+    <Content Include="..\..\data\boss-routes\*-waypoints.png" Link="data\boss-routes\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\data\voice\bob\*.wav"
              Link="data\voice\bob\%(Filename)%(Extension)"

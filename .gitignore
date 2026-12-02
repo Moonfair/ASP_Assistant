@@ -86,3 +86,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+
+# Independent fretboard project (owns its own Git history)
+/sites/fret-atlas/

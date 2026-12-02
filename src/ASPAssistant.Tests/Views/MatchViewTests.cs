@@ -346,6 +346,70 @@ public partial class MatchViewTests
         });
     }
 
+    [Fact]
+    public void PlayingShowsOnlyThisRoundsLocalTeammateStatsAndNeverUploadsThem()
+    {
+        LineupPerformanceTests.RunSta(() =>
+        {
+            using var sidebar = new Sidebar();
+            var view = sidebar.View;
+            var room = Room("playing", Self, Self, Guest, Peer with { Nickname = Guest.Nickname });
+            var normal = room with { RoundStats = new(4, false, new() { [Self.Uid] = 42, [Guest.Uid] = 0 }) };
+            sidebar.Server.Snapshot = Mirror(room);
+            sidebar.Observe(normal);
+            string[] Rows() {
+                LineupPerformanceTests.Layout(view);
+                return Descendants<TextBlock>(view.RoundStatRows).Select(t => t.Text).ToArray();
+            }
+            Assert.Contains("漏怪", view.RoundStatTitle.Text);
+            Assert.Equal(2, view.RoundStatRows.Items.Count);
+            Assert.Contains("0 只", Rows());
+            Assert.Contains("—", Rows());
+            Assert.DoesNotContain("42 只", Rows());
+            Assert.False(sidebar.Server.LastSync.GetProperty("game").TryGetProperty("roundStats", out _));
+            sidebar.Observe(normal with { RoundStats = new(4, false, new() { [Guest.Uid] = 7 }) }, sync: false);
+            Assert.Contains("7 只", Rows());
+            sidebar.Observe(room with { RoundStats = new(5, true, new() { [Peer.Uid] = 1234567 }) }, sync: false);
+            Assert.Contains("对 Boss 总伤害", view.RoundStatTitle.Text);
+            Assert.Contains("1,234,567", Rows());
+            Assert.DoesNotContain("7 只", Rows());
+            sidebar.Observe(room with { RoomId = "other-room" }, sync: false);
+            Assert.Empty(view.RoundStatRows.Items);
+            Assert.Equal(Visibility.Collapsed, view.RoundStatPanel.Visibility);
+        });
+    }
+
+    [Fact]
+    public void BossSharesUseMaxHealthEvenForANonPluginTeammateAndRefreshWhenOnlyTheBasisChanges()
+    {
+        LineupPerformanceTests.RunSta(() =>
+        {
+            using var sidebar = new Sidebar();
+            var view = sidebar.View;
+            var room = Room("playing", Self, Self, Guest, Peer);
+            sidebar.Server.Snapshot = Mirror(room);
+            var stats = new RoomRoundStats(14, true, new() { [Guest.Uid] = 94560 }, new(945600, FromWiki: true));
+            sidebar.Observe(room with { RoundStats = stats });
+            string[] Rows() {
+                LineupPerformanceTests.Layout(view);
+                return Descendants<TextBlock>(view.RoundStatRows).Select(t => t.Text).ToArray();
+            }
+            Assert.Contains("94,560 · 10.0%", Rows()); // The only recorded player is not 100%.
+            Assert.Contains("—", Rows());
+            Assert.Contains("PRTS Wiki", view.RoundStatBasis.Text);
+            sidebar.Observe(room with { RoundStats = stats with { BossHealth = new(378240) } }, sync: false);
+            Assert.Contains("94,560 · 25.0%", Rows());
+            Assert.Contains("378,240", view.RoundStatBasis.Text);
+            Assert.DoesNotContain("Wiki", view.RoundStatBasis.Text);
+            sidebar.Observe(room with { RoundStats = stats with { BossHealth = null } }, sync: false);
+            Assert.Contains("94,560", Rows());
+            Assert.DoesNotContain(Rows(), s => s.Contains('%'));
+            sidebar.Observe(room with { RoundStats = new(15, false, new() { [Guest.Uid] = 1 }) }, sync: false);
+            Assert.Equal(Visibility.Collapsed, view.RoundStatBasis.Visibility);
+            Assert.Contains("1 只", Rows());
+        });
+    }
+
     private static readonly GameRoomSeat Self = new("100001", "博士", true);
     private static readonly GameRoomSeat Guest = new("100002", "同房队友", false);
     private static readonly GameRoomSeat Peer = new("100003", "插件队友", true);

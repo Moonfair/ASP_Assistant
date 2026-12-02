@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -175,6 +176,7 @@ public partial class MatchView : UserControl
         ApproveLeaveButton.IsEnabled = available;
 
         ShoutPanel.Refresh(playing, roster);
+        UpdateRoundStats(room);
         UpdateRoster(roster, room, playing);
         var showRoster = room != null || currentOffer != null;
         Show(RosterHeading, showRoster);
@@ -200,6 +202,43 @@ public partial class MatchView : UserControl
 
     private sealed record MemberRow(string Id, string DisplayName, string Color, string Strategy, string Covenant,
         string Tactic, string MuteLabel, string MuteDescription, Visibility MuteVisibility);
+
+    private sealed record RoundRow(string Name, string Value, string Hint);
+
+    private void UpdateRoundStats(GameRoomObservation? room)
+    {
+        if (room is not { Phase: "playing", RoundStats: { } stats } || room.Members.Length < 2)
+        {
+            Show(RoundStatPanel, false);
+            RoundStatRows.ItemsSource = null;
+            return;
+        }
+
+        var metric = stats.IsBoss ? "对 Boss 总伤害" : "漏怪";
+        RoundStatTitle.Text = $"第 {stats.Round} 回合 · 队友{metric}";
+        var health = stats.IsBoss && stats.BossHealth is { MaxHp: > 0 } basis ? basis : null;
+        SetText(RoundStatBasis, !stats.IsBoss ? null : health == null ? "Boss 总血量未知 · 仅显示伤害" :
+            $"Boss 总血量 {health.MaxHp.ToString("N0", CultureInfo.InvariantCulture)} · {(health.FromWiki ? "PRTS Wiki 参考值" : "本局数据")}");
+        var peers = room.Members.Where(m => m.Uid != room.SelfUid).ToArray();
+        var rows = peers.Select((m, i) =>
+        {
+            var name = m.Nickname;
+            if (peers.Count(p => p.Nickname == name) > 1) name += $"（队友 {i + 1}）";
+            if (!stats.ByUid.TryGetValue(m.Uid, out var n))
+                return new RoundRow(name, "—", "尚未读到这名队友的统计");
+            var value = stats.IsBoss ? n.ToString("N0", CultureInfo.InvariantCulture) : $"{n} 只";
+            if (health != null)
+            {
+                // Share of the boss's full health, independent of which teammates have reported damage.
+                var percent = (100m * n / health.MaxHp).ToString("0.0", CultureInfo.InvariantCulture);
+                return new RoundRow(name, $"{value} · {percent}%", $"累计伤害 {value}，占 Boss 总血量的 {percent}%");
+            }
+            return new RoundRow(name, value, $"{metric}：{value}");
+        }).ToArray();
+        if (RoundStatRows.ItemsSource is not RoundRow[] previous || !rows.SequenceEqual(previous))
+            RoundStatRows.ItemsSource = rows;
+        Show(RoundStatPanel, true);
+    }
 
     private static string MemberName(string nickname, bool self, bool host) =>
         (string.IsNullOrWhiteSpace(nickname) ? "昵称未知" : nickname) + (self ? "（我）" : "") + (host ? " · 房主" : "");

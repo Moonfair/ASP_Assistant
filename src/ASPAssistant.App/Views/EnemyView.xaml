@@ -60,6 +60,8 @@
                                     <TextBlock Text="{Binding Status}" Visibility="{Binding StatusVisibility}" TextWrapping="Wrap"
                                                Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,4,0,0" />
                                     <StackPanel Visibility="{Binding RouteVisibility}">
+                                        <TextBlock Text="巡逻停靠点示意；中途走法随地形变化。右侧仅适用于多人。"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         <ComboBox ItemsSource="{Binding SideChoices}" SelectedIndex="{Binding Side}" Style="{StaticResource SidebarChoice}"
                                                   AutomationProperties.Name="{Binding SidePickerName}" Margin="0,6,0,2" />
                                         <StackPanel Visibility="{Binding LeftVisibility}" Margin="0,5,0,0">

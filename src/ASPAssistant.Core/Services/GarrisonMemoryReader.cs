@@ -9,7 +9,11 @@ public sealed record GarrisonShop(int Level, int Coins, int UpgradeCost, int Ref
 public sealed record GarrisonSnapshot(int Round, int PlayerIndex, int? Health, int? PlayerLevel, int? PlayerCoins,
     GarrisonShop? Shop, GarrisonCharacter[]? Characters, GarrisonItem[]? Equipment, GarrisonItem[]? Magic,
     GarrisonPosition[]? Positions, string? ActivityId = null, Dictionary<string, string>? SelectedCharacters = null,
-    GarrisonTeammate[]? Teammates = null, GarrisonPhase? Phase = null, BossDamageBoard? BossDamage = null);
+    GarrisonTeammate[]? Teammates = null, GarrisonPhase? Phase = null, BossDamageBoard? BossDamage = null)
+{
+    // Joined to the confirmed room before crossing the worker pipe.
+    internal Dictionary<string, int>? EscapedByUid { get; init; }
+}
 
 // Windows 2.7.91 x64. ArknightsBattleReader validates the three build hashes before this layout is used.
 // Paths come from BattleController.m_singletonHost and AutoChessDataCenter.get_selfPlayerData.
@@ -56,6 +60,8 @@ internal sealed partial class GarrisonMemoryReader(Func<long, int, byte[]> read,
             Phase = TryStable(r => r.ReadPhase(manager, center)) };
         if (snapshot.Phase?.State == GarrisonPhase.BossBattle)
             snapshot = snapshot with { BossDamage = TryStable(r => r.ReadBossDamage(manager, center, players)) };
+        else if (snapshot.Phase?.State == RoomBattlePhase.Normal && players is { Count: > 1 })
+            snapshot = snapshot with { EscapedByUid = TryStable(r => r.ReadEscapeCounts(manager, center, players)) };
 
         // A purchase can mutate a slot in place without changing the round or list identity.
         if (!IsStable() || findController() != (slot, controller))

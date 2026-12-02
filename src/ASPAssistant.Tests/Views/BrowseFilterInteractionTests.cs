@@ -277,22 +277,22 @@ public partial class BrowseFilterInteractionTests
         boss.SelectedValue = "矩兽";
         battlefield.SelectedValue = "#06";
         LayoutView(view);
-        RouteFile().Should().EndWith("06-beast.jpg");
+        RouteFile().Should().EndWith("06-waypoints.png");
 
         view.UpdateInfo(new("假想敌：铳", ["致命", "复苏", "折射"], 11, "终极模拟"));
         LayoutView(view);
         boss.SelectedValue.Should().Be("矩兽", "automatic updates must preserve the manual boss");
         battlefield.SelectedValue.Should().Be("#06");
-        RouteFile().Should().EndWith("06-beast.jpg");
+        RouteFile().Should().EndWith("06-waypoints.png");
         ((TextBlock)view.FindName("EnemyTypes")).Text.Should().Be("致命、复苏、折射");
 
         boss.SelectedIndex = 0;
         LayoutView(view);
         boss.SelectedValue.Should().Be("自动识别 · 假想敌：铳");
-        RouteFile().Should().EndWith("06-patrol.jpg");
+        RouteFile().Should().EndWith("06-waypoints.png");
         battlefield.SelectedIndex = 0;
         LayoutView(view);
-        RouteFile().Should().EndWith("11-patrol.jpg");
+        RouteFile().Should().EndWith("11-waypoints.png");
         var rounds = (ListBox)view.FindName("RoundPicker");
         var firstSide = VisualChildren<ComboBox>(routes).Single();
         firstSide.SelectedIndex = 2;
@@ -309,10 +309,10 @@ public partial class BrowseFilterInteractionTests
         view.UpdateInfo(new("矩兽", [], 2, "标准模拟"));
         LayoutView(view);
         boss.SelectedValue.Should().Be("自动识别 · 矩兽");
-        RouteFile().Should().EndWith("02-beast.jpg");
+        RouteFile().Should().EndWith("02-waypoints.png");
         boss.SelectedValue = "假想敌：鳍";
         LayoutView(view);
-        RouteFile().Should().EndWith("02-patrol.jpg");
+        RouteFile().Should().EndWith("02-waypoints.png");
         rounds.SelectedIndex = 1;
         LayoutView(view);
         VisualChildren<TextBlock>(routes).Select(text => text.Text)

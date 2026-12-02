@@ -123,6 +123,22 @@
                         <TextBox x:Name="PublishedInvitation" IsReadOnly="True" MaxHeight="100" VerticalScrollBarVisibility="Auto"
                                  TextWrapping="Wrap" AutomationProperties.Name="已发布的房间邀请文本" />
                     </StackPanel>
+                    <StackPanel x:Name="RoundStatPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                        <TextBlock x:Name="RoundStatTitle" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock x:Name="RoundStatBasis" Visibility="Collapsed" Style="{StaticResource MemberLabel}"
+                                   Margin="0,0,0,4" />
+                        <ItemsControl x:Name="RoundStatRows">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Margin="8,0,0,0"
+                                                   FontWeight="SemiBold" ToolTip="{Binding Hint}" />
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <DockPanel x:Name="RosterHeading" Visibility="Collapsed" Margin="0,12,0,4">
                         <Button x:Name="MuteAllButton" DockPanel.Dock="Right" Content="屏蔽所有人" Click="OnMuteAll" Padding="7,3" Visibility="Collapsed" />
                         <TextBlock x:Name="RosterTitle" Text="队伍成员" Style="{StaticResource SidebarSectionLabel}" VerticalAlignment="Center" />

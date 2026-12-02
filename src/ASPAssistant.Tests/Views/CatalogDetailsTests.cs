@@ -47,8 +47,12 @@ public class CatalogDetailsTests
         details.Skills["黑键"][2].Description.Should().Contain("\n").And.NotContain(@"\n");
         details.Skills["风丸"].Should().HaveCount(2);
         details.Skills.Values.SelectMany(skills => skills).Should().OnlyContain(skill => !skill.Description.Contains('{'));
-        details.Tips!.Operators["旅骨"].Seconds.Should().Be(5);
-        details.Tips.Equipment.Should().ContainKey("雪祀之衣");
+        var data = Path.Combine(AppContext.BaseDirectory, "data");
+        using var source = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(data, "source_metadata.json")));
+        using var tips = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(data, "catalog_tips.json")));
+        var matches = tips.RootElement.GetProperty("season").GetString() == details.Season &&
+                      tips.RootElement.GetProperty("version").GetString() == source.RootElement.GetProperty("versionCode").GetString();
+        (details.Tips is not null).Should().Be(matches, "旧版本的视频攻略不能当作当前攻略");
     }
 
     [Theory]
@@ -63,6 +67,11 @@ public class CatalogDetailsTests
             : (await store.LoadOperatorsAsync()).Single(item => item.Name == "黑键");
         if (selfSelected) details = details with { Skills = await store.LoadSelfSelectedSkillsAsync(details.Season) };
         var (equipment, _) = await store.LoadEquipmentAsync();
+
+        // Exercise the positive tip UI even when this release has no verified tips.
+        var tipsPath = Path.Combine(AppContext.BaseDirectory, "data", "catalog_tips.json");
+        details = details with { Tips = JsonSerializer.Deserialize<ASPAssistant.Core.Models.CatalogTips>(
+            await File.ReadAllTextAsync(tipsPath), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })! };
 
         LineupPerformanceTests.RunSta(() =>
         {

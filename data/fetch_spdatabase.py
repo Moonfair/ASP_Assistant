@@ -75,9 +75,8 @@ MANUAL_JOB_CHANGE_EQUIPMENTS: list[str] = ["维氏重锤","战栗维式重锤","
 SP_SEASONS = {
     1: {
         "seasonCode": "act3autochess",
-        "versionCode": "V3_1",
         "activityType": "AUTOCHESS",
-        "name": "规程 (V3_1)",
+        "name": "规程",
         "mode": "ACTIVITY_SEASON",
         "equipIconMap": {
             "盟约之币": "幸运硬币",
@@ -124,6 +123,14 @@ def fetch_json(url: str, sources: Optional[list[dict]] = None) -> dict:
                 "sha256": hashlib.sha256(raw).hexdigest(),
             })
         return data
+
+
+def active_version(versions: dict, activity_id: str, timestamp: float) -> str:
+    matches = [key for key, info in versions.items()
+               if info["activityId"] == activity_id and info["startTime"] <= int(timestamp) <= info["endTime"]]
+    if len(matches) != 1:
+        raise ValueError(f"{activity_id} 在 {timestamp} 没有唯一生效的版本：{matches}；已停止更新。")
+    return matches[0]
 
 
 def strip_rich_text(text: str) -> str:
@@ -706,8 +713,14 @@ def main():
     bond_info_dict = act_data["autoChessData"]["bondInfoDict"]
     activity_type = season_cfg.get("activityType", "AUTOCHESS_SEASON")
     season_data = act_data["activity"][activity_type][season_code]
-    if "versionCode" in season_cfg:
-        season_data = season_data[season_cfg["versionCode"]]
+    version_code = None
+    season_name = season_cfg["name"]
+    if season_cfg["mode"] == "ACTIVITY_SEASON":
+        version_code = active_version(act_data["autoChessData"]["versionInfoDict"], season_code,
+                                      datetime.now(timezone.utc).timestamp())
+        season_data = season_data[version_code]
+        season_name = f"{season_name} ({version_code})"
+        print(f"当前生效版本: {version_code}")
 
     # 4. 处理干员
     print("处理干员数据...")
@@ -854,9 +867,9 @@ def main():
 
     with open(metadata_path, "w", encoding="utf-8") as f:
         json.dump({
-            "season": season_cfg["name"],
+            "season": season_name,
             "seasonCode": season_code,
-            "versionCode": season_cfg.get("versionCode"),
+            "versionCode": version_code,
             "operatorCount": len(operators),
             "equipmentCount": len(equipment),
             "strategyCount": len(strategies),

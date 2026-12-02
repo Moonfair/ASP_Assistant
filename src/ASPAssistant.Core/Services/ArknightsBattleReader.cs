@@ -97,16 +97,16 @@ public sealed class ArknightsBattleReader : IDisposable
     public BattleUpdate Read()
     {
         var battle = ReadBattle();
-        var room = new GameRoomMemoryReader(_module, Bytes, TypeMatches, GameIdentifier);
-        battle = battle with { Room = room.Read() };
         try
         {
             var garrison = new GarrisonMemoryReader(Bytes, IsObject, GameIdentifier);
-            return battle with { Garrison = garrison.Read(FindController) };
+            battle = battle with { Garrison = garrison.Read(FindController) };
         }
-        catch (InvalidDataException) { return battle with { GarrisonInterrupted = true }; }
+        catch (InvalidDataException) { battle = battle with { GarrisonInterrupted = true }; }
         catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998)
-        { return battle with { GarrisonInterrupted = true }; }
+        { battle = battle with { GarrisonInterrupted = true }; }
+        var room = new GameRoomMemoryReader(_module, Bytes, TypeMatches, GameIdentifier);
+        return battle with { Room = room.Read(battle.Garrison) };
     }
 
     private BattleUpdate ReadBattle()

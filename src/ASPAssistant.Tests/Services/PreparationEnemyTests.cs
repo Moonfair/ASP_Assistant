@@ -126,9 +126,9 @@ public class PreparationEnemyTests
     }
 
     [Theory]
-    [InlineData("假想敌：铳", "绝境模拟", 14, true, "06-patrol.jpg", "L1 → L2 → L3 → L1")]
-    [InlineData("假想敌：鳍", "终极模拟", 15, false, "06-patrol.jpg", "R1 → R2 → R3 → R1")]
-    [InlineData("矩兽", "险境模拟", 14, false, "06-beast.jpg", "R1 → R2 → R3 → R1")]
+    [InlineData("假想敌：铳", "绝境模拟", 14, true, "06-waypoints.png", "L1 ⇄ L2")]
+    [InlineData("假想敌：鳍", "终极模拟", 15, false, "06-waypoints.png", "R1 ⇄ R2")]
+    [InlineData("矩兽", "险境模拟", 14, false, "06-waypoints.png", "R1 ⇄ R2")]
     public void ResolvesTheRoundAndSide(string boss, string mode, int round, bool left, string file, string order)
     {
         var route = BossRoutes.For(boss, mode, 6, round);

@@ -4,7 +4,7 @@ namespace ASPAssistant.Core.Services;
 
 // Windows x64 2.7.91. ArknightsBattleReader.Open checks the executable, assembly and metadata hashes.
 // Only the public account, team, scene and dialog fields below are sampled, individually.
-internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> read,
+internal sealed partial class GameRoomMemoryReader(long module, Func<long, int, byte[]> read,
     Func<long, string, string, bool> typeMatches, Func<long, string> readString)
 {
     private const string Game = "Torappu.UI.AutoChess", Server = Game + ".Server";
@@ -12,12 +12,12 @@ internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> 
     private const int Parent = 88, StaticFields = 184;
     private readonly Dictionary<(long Address, int Length), byte[]> _sample = [];
 
-    internal GameRoomObservation? Read()
+    internal GameRoomObservation? Read(GarrisonSnapshot? garrison = null)
     {
         _sample.Clear();
         try
         {
-            var result = Capture();
+            var result = Capture(garrison);
             // Scene changes, player-state packets, and page navigation can all occur during one poll.
             return result != null && _sample.All(p => p.Value.AsSpan().SequenceEqual(read(p.Key.Address, p.Key.Length)))
                 ? result : null;
@@ -26,7 +26,7 @@ internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> 
         catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { return null; }
     }
 
-    private GameRoomObservation? Capture()
+    private GameRoomObservation? Capture(GarrisonSnapshot? garrison)
     {
         // AutoChessPrepareModel.LoadData uses U8SDKInterface's public UID getter (instance + 104).
         long sdk = Singleton(0x8b03820, 0x20027ce5, "U8SDKInterface", "U8.SDK", "SDKInterfaceWIN");
@@ -49,7 +49,7 @@ internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> 
         long phase = Pointer(service + 24);
         if (Flag(battleInfo + 16))
             return IsObject(phase, "AutoChessServiceBattlePhase", Server)
-                ? ReadBattle(identity, battleServer, battleInfo) : null;
+                ? ReadBattle(identity, battleServer, battleInfo, garrison) : null;
         return IsObject(phase, "AutoChessServiceTeamPhase", Server) ? ReadTeam(identity, mode) : null;
     }
 
@@ -83,7 +83,7 @@ internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> 
         return identity with { RoomId = roomId, HostUid = host, Phase = phase, Members = seats };
     }
 
-    private GameRoomObservation ReadBattle(GameRoomObservation identity, long server, long info)
+    private GameRoomObservation ReadBattle(GameRoomObservation identity, long server, long info, GarrisonSnapshot? garrison)
     {
         // _HandleAllStateSync passes this battle server's own join-entry ID into BattleInfo.Fill(sceneId).
         // This path also runs on a direct reconnect when there is no team server or known lobby.
@@ -95,19 +95,21 @@ internal sealed class GameRoomMemoryReader(long module, Func<long, int, byte[]> 
         var table = ObjectAt(players + 16, "ListDict`2", "Torappu");
         var (array, count) = ListStorage(table, 16);
         var seats = new GameRoomSeat[count];
-        var indices = new HashSet<int>();
+        var owners = new Dictionary<int, string>();
         for (int i = 0; i < count; i++)
         {
             long entry = array + 32 + 16 * i;
             int index = Number(entry);
             var member = ObjectAt(entry + 8, "StaticScenePlayerData", Battle);
-            Require(indices.Add(index) && Number(member + 16) == index);
+            Require(Number(member + 16) == index);
             var card = ObjectAt(member + 56, "PlayerCard", Battle);
             // The battle roster has no lobby Ready control or room owner.
             seats[i] = new(IdAt(member + 24), NameAt(card + 16), false);
+            Require(owners.TryAdd(index, seats[i].Uid));
         }
         ValidateSeats(seats, identity.SelfUid);
-        return identity with { RoomId = sceneId, Phase = "playing", Members = seats };
+        return identity with { RoomId = sceneId, Phase = "playing", Members = seats,
+            RoundStats = seats.Length > 1 ? StableSection(r => r.ReadRound(scene, identity.SelfUid, owners, garrison)) : null };
     }
 
     private GameRoomObservation? ReadSoloQueue(GameRoomObservation identity)

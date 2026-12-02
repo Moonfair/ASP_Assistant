@@ -4,7 +4,7 @@ import csv
 import json
 from pathlib import Path
 
-from quick_chat.refresh_enemies import LEDGER, REPO, REV
+from quick_chat.refresh_enemies import LEDGER, REPO, REV, SEASON, VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "sites/asp-lineup-hub/server/quick-chat.json"
@@ -33,6 +33,9 @@ def validate(items, *, templates=False):
 
 
 def build():
+    meta = load(ROOT / "data/source_metadata.json")
+    if (meta["seasonCode"], meta["versionCode"]) != (SEASON, VERSION):
+        raise ValueError("请先更新与当前版本匹配的快捷喊话敌人索引。")
     phrases = load(ROOT / "scripts/quick_chat/phrases.json")
     template_groups = phrases["templateGroups"]
     templates = [t for group in template_groups.values() for t in group]
@@ -68,7 +71,7 @@ def build():
         f"[盟约表](../data/covenants.json) 的 {n_core} 个核心及 {len(groups['盟约']) - n_core} 个附加盟约、"
         "[策略表](../data/strategies.json) 的全部策略名。转职别名、图标路径不另立词条。",
         f"- **敌人**：固定到[国服游戏数据镜像版本](https://github.com/{REPO}/commit/{REV})，"
-        f"并非笼统收录全泰拉图鉴。从 `activity_table.json` 的 `act3autochess/V3_1` "
+        f"并非笼统收录全泰拉图鉴。从 `activity_table.json` 的 `{SEASON}/{VERSION}` "
         "取特训池、附带敌人、奖励、技能效果、教学配置等处的敌人 ID；按本季领袖 ID 关联全局领袖表。"
         "再扫描整个本季关卡目录（含普通波次、战场子图、领袖、隐秘核心、逃脱模板）和配置引用的旧教学关卡，"
         "并递归补齐敌人技能/天赋参数中点名的衍生单位。"
@@ -86,7 +89,7 @@ def build():
     note = [
         "# 卫戍协议 · 组队快捷喊话词库",
         "",
-        "适用：**规程（act3autochess / V3_1）**。一个句式搭配一个白名单词；"
+        f"适用：**规程（{SEASON} / {VERSION}）**。一个句式搭配一个白名单词；"
         "例如「当心□！」＋「假想敌：胄」→「当心假想敌：胄！」。",
         "",
         f"共有 **{len(templates)} 个句式、{len(groups)} 个固定词类、{sum(map(len, groups.values()))} 个分类词条**"

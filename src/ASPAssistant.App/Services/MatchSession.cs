@@ -106,7 +106,8 @@ internal sealed class MatchSession : IDisposable
         bool contextChanged = old == null || old.SelfUid != game.SelfUid || old.RoomId != game.RoomId ||
             old.Phase != game.Phase || old.HostUid != game.HostUid || old.Members.Length != game.Members.Length ||
             old.Members.Any(seat => !game.Members.Any(current => current.Uid == seat.Uid));
-        bool changed = contextChanged || old!.Nickname != game.Nickname || !old.Members.SequenceEqual(game.Members) || MemoryStatus != status;
+        bool changed = contextChanged || old!.Nickname != game.Nickname || !old.Members.SequenceEqual(game.Members) ||
+            !SameStats(old.RoundStats, game.RoundStats) || MemoryStatus != status;
         Observation = game;
         MemoryStatus = status;
         if (contextChanged)
@@ -119,6 +120,10 @@ internal sealed class MatchSession : IDisposable
         _timer.Start();
         if (changed) Changed?.Invoke();
     }
+
+    private static bool SameStats(RoomRoundStats? a, RoomRoundStats? b) =>
+        a == b || a != null && b != null && a.Round == b.Round && a.IsBoss == b.IsBoss && a.BossHealth == b.BossHealth &&
+        a.ByUid.Count == b.ByUid.Count && a.ByUid.All(p => b.ByUid.TryGetValue(p.Key, out var n) && n == p.Value);
 
     private void SetUnavailable(string status)
     {
@@ -237,7 +242,7 @@ internal sealed class MatchSession : IDisposable
         var preferences = _preferences;
         return ExchangeAsync(ticket, generation, "sync", new
         {
-            game = Observation, preferences.Strategies, preferences.Covenants, preferences.Tactic,
+            game = Observation! with { RoundStats = null }, preferences.Strategies, preferences.Covenants, preferences.Tactic,
             sequence = ++_sequence, knownStrokes = State?.Strokes.Select(s => s.Id).ToArray() ?? [], supportsShouts = true
         });
     }

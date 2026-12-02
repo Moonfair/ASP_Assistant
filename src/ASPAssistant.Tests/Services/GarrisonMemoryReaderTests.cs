@@ -105,6 +105,20 @@ public class GarrisonMemoryReaderTests
             Ptr(0x6400 + 64, 0xF200); Ptr(0xF200 + 16, 0x9800);
         }
 
+        public void AddEscapeCounter()
+        {
+            SetPhase(4, 3, 0);
+            _types[0x1600] = ("AutoChessBattleStatusDataModel", Chess);
+            _types[0x1800] = ("Dictionary`2", Generic);
+            _types[0x1E00] = ("SelfBattleRoundStatus", "");
+            Ptr(0x4800 + 240, 0x1600); Ptr(0x1600 + 32, 0x1800);
+            Ptr(0x1800 + 24, 0x1A00); Num(0x1800 + 32, 2); Ptr(0x1A00 + 24, 2);
+            Num(0x1A00 + 32, -1); // Removed dictionary entry.
+            Num(0x1A00 + 56, 1); Num(0x1A00 + 64, 1); Ptr(0x1A00 + 72, 0x1E00);
+            Num(0x1E00 + 24, 18); Num(0x1E00 + 28, 3);
+            Ptr(0x6400 + 24, 0x9800);
+        }
+
         private void List(int list, int array, long element)
         {
             Ptr(list + 16, array); Num(list + 24, 1); Ptr(array + 24, 1); Ptr(array + 32, element);
@@ -167,6 +181,21 @@ public class GarrisonMemoryReaderTests
         memory.Num(0x1E00 + 24, 69000);
         memory.SetPhase(4, 3, 0);
         Assert.Null(Board());
+    }
+
+    [Fact]
+    public void NormalBattleReadsActualEscapesNotKillsLostHpOrMissingSeats()
+    {
+        var memory = new Sample();
+        memory.AddEscapeCounter();
+        Assert.Equal(3, Assert.Single(memory.Capture()!.EscapedByUid!).Value);
+        Assert.Equal("chess_item", Assert.Single(memory.Capture()!.EscapedByUid!).Key);
+        memory.Num(0x1E00 + 28, 0);
+        Assert.Equal(0, Assert.Single(memory.Capture()!.EscapedByUid!).Value);
+        memory.Num(0x1800 + 32, 4000);
+        var snapshot = memory.Capture()!;
+        Assert.Null(snapshot.EscapedByUid);
+        Assert.Equal(12, snapshot.Round);
     }
 
     [Fact]

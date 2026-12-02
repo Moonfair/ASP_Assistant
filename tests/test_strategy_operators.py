@@ -62,6 +62,17 @@ class StrategyOperatorTests(unittest.TestCase):
         self.assertEqual("战斗开始时替换", operators[1]["normal"]["traits"][0]["traitDescription"])
         self.assertEqual([], operators[2]["elite"]["traits"])
 
+    def test_web_roster_and_portraits_match_the_current_base_catalog(self):
+        web = ROOT / "sites/asp-lineup-hub/web"
+        operators = json.loads((DATA / "operators.json").read_bytes())["operators"]
+        catalog = json.loads((web / "catalog.json").read_bytes())["operators"]
+        portraits = json.loads((web / "portraits.json").read_bytes())
+        self.assertEqual({op["name"] for op in operators}, set(catalog))
+        for name, entry in catalog.items():
+            with self.subTest(name=name):
+                self.assertTrue(entry["image"])
+                self.assertIn(Path(entry["image"]).stem, portraits)
+
     def test_shipped_catalogs_include_strategy_operators_and_portraits(self):
         operators = json.loads((DATA / "operators.json").read_bytes())["operators"]
         web = ROOT / "sites" / "asp-lineup-hub" / "web"

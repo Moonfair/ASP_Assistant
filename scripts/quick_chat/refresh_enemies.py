@@ -17,9 +17,10 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = Path(__file__).with_name("enemies.tsv")
 REPO = "Kengxxiao/ArknightsGameData"
-REV = "7e560050b03c34661db1d322d008733072352b2a"
+REV = "35949bf82406c91c122011149f099281104d4698"
 SEASON = "act3autochess"
-TREE_SHA = "0f76e247b7644681fbec88e116fe4f5ff72b40c5"
+VERSION = "V3_1_1"
+TREE_SHA = "6a1ecdba92e4f1d29f18d6fca140cce301bd4814"
 BASE = f"https://raw.githubusercontent.com/{REPO}/{REV}/zh_CN/gamedata"
 ID = re.compile(r"\benemy_\d{4,}_[A-Za-z][A-Za-z0-9_]*\b")
 
@@ -48,7 +49,7 @@ def build(cache):
         return fetch(cache / (name + ".json"), f"{BASE}/{directory}/{name}.json")
 
     activity = table("activity_table", "excel")
-    season = activity["activity"]["AUTOCHESS"][SEASON]["V3_1"]
+    season = activity["activity"]["AUTOCHESS"][SEASON][VERSION]
     handbook = table("enemy_handbook_table", "excel")["enemyData"]
     db = {r["Key"]: r["Value"] for r in table("enemy_database", "levels/enemydata")["enemies"]}
     sources = defaultdict(set)

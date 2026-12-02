@@ -100,6 +100,83 @@ public class GameRoomMemoryReaderTests
     }
 
     [Fact]
+    public void RoomRoundReadsEachPlayersOwnBossTotalNotTheirPositionInTheRoster()
+    {
+        var memory = new Sample();
+        memory.EnterLobby(); memory.EnterBattle(); memory.Round(6);
+        var game = memory.Read()!;
+        var stats = JsonSerializer.Deserialize<BattleUpdate>(
+            JsonSerializer.Serialize(new BattleUpdate(BattleFeedState.Live, Room: game)))!.Room!.RoundStats!;
+        Assert.Equal(14, stats.Round);
+        Assert.True(stats.IsBoss);
+        Assert.Equal(765432, stats.ByUid["3003"]);
+        Assert.False(stats.ByUid.ContainsKey("1001")); // Missing status isn't zero.
+        memory.Number(0x58000 + 44, 0);
+        Assert.Equal(0, memory.Read()!.RoundStats!.ByUid["3003"]);
+        memory.Number(0x58000 + 16, 0); // Torn player ownership: still a valid room.
+        Assert.Empty(memory.Read()!.RoundStats!.ByUid);
+        memory.Round(3);
+        Assert.Null(memory.Read()!.RoundStats);
+    }
+
+    [Fact]
+    public void HelpWaveCountsEscapesByOriginalOwnerNotThePlayerWhoKilledThem()
+    {
+        var memory = new Sample();
+        memory.EnterLobby(); memory.EnterBattle(); memory.Round(5);
+        memory.HelpWave();
+        var stats = memory.Read()!.RoundStats!;
+        Assert.False(stats.IsBoss);
+        Assert.Equal(2, stats.ByUid["3003"]);
+        Assert.Equal(0, stats.ByUid["1001"]);
+        memory.ChangeOnSecondRead = 0x65000 + 40;
+        Assert.Empty(memory.Read()!.RoundStats!.ByUid);
+    }
+
+    [Fact]
+    public void BossSharePrefersSceneMaxHpAndUsesOnlyAnExactWikiEncounterAsFallback()
+    {
+        var memory = new Sample();
+        memory.EnterLobby(); memory.EnterBattle(); memory.Round(6);
+        memory.BossEncounter("act3autochess_m01", "mode_multi_normal", false, "boss_1", "boss_8", 1200000);
+        RoomRoundStats Read() => JsonSerializer.Deserialize<BattleUpdate>(JsonSerializer.Serialize(
+            new BattleUpdate(BattleFeedState.Live, Room: memory.Read())))!.Room!.RoundStats!;
+        Assert.Equal(new RoomBossHealth(1200000), Read().BossHealth);
+        memory.Number(0x71000 + 16, 0);
+        Assert.Equal(new RoomBossHealth(1040160, FromWiki: true), Read().BossHealth);
+        memory.BossEncounter("act3autochess_m01", "mode_multi_normal", true, "boss_1", "boss_8", 0);
+        Assert.Equal(new RoomBossHealth(1723680, FromWiki: true), Read().BossHealth);
+        foreach (var (stage, mode, hidden, id) in new[] {
+            ("act2autochess_m01", "mode_multi_normal", false, "boss_1"),
+            ("act3autochess_m01", "unknown-mode", false, "boss_1"),
+            ("act3autochess_m01", "mode_multi_normal", true, "boss_1"), // not a hidden variant
+            ("act3autochess_m01", "mode_multi_funny", true, "boss_8"),  // not in the Wiki table
+            ("act3autochess_m01", "mode_multi_normal", false, "new-boss") })
+        {
+            memory.BossEncounter(stage, mode, hidden, id, id, -1);
+            var stats = Read();
+            Assert.Null(stats.BossHealth);
+            Assert.Equal(765432, stats.ByUid["3003"]);
+        }
+        memory.BossEncounter("act3autochess_m01", "mode_multi_normal", false, "boss_1", "boss_8", 0);
+        memory.ChangeOnSecondRead = 0x75000 + 17;
+        Assert.Null(Read().BossHealth);
+    }
+
+    [Fact]
+    public void NormalCountsRequireTheCurrentRoundAndOwner()
+    {
+        var memory = new Sample();
+        memory.EnterLobby(); memory.EnterBattle(); memory.Round(4);
+        var garrison = new GarrisonSnapshot(14, 0, null, null, null, null, null, null, null, null,
+            Phase: new(4, 3, null)) { EscapedByUid = new() { ["3003"] = 3, ["not-in-room"] = 20 } };
+        var room = memory.Read(garrison)!;
+        Assert.Equal(3, Assert.Single(room.RoundStats!.ByUid).Value);
+        Assert.Empty(memory.Read(garrison with { Round = 13 })!.RoundStats!.ByUid);
+        Assert.Empty(memory.Read(garrison with { PlayerIndex = 1 })!.RoundStats!.ByUid);
+    }
+
+    [Fact]
     public void AnOfficiallyMatchedTeamWithoutAnOwnerStillReportsAllSeats()
     {
         var memory = new Sample();
@@ -234,6 +311,48 @@ public class GameRoomMemoryReaderTests
             Number(0x37000 + 24, teamState);
         }
 
+        public void Round(int state)
+        {
+            Pointer(0x45000 + 40, 0x50000); Obj(0x50000, "AutoChessBattleSceneStateData", "");
+            Pointer(0x50000 + 24, 0x51000); Obj(0x51000, "SceneStateData", Battle);
+            Number(0x51000 + 16, state); Number(0x51000 + 20, 14);
+            Pointer(0x45000 + 48, 0x52000); Obj(0x52000, "AutoChessBattleScenePlayerRunTimeData", "");
+            Pointer(0x52000 + 24, 0x53000); Obj(0x53000, "ScenePlayerRunTimeData", Battle);
+            Pointer(0x53000 + 16, 0x54000); List(0x54000, 0x55000, 1, pairs: true);
+            Number(0x55000 + 32, 1); Pointer(0x55000 + 40, 0x56000);
+            Obj(0x56000, "RunTimeScenePlayerData", Battle); Number(0x56000 + 16, 1);
+            Pointer(0x56000 + 32, 0x58000); Obj(0x58000, "RunTimeScenePlayerStatus", Battle);
+            Number(0x58000 + 16, 1); Number(0x58000 + 44, 765432);
+        }
+
+        public void HelpWave()
+        {
+            Pointer(0x45000 + 80, 0x60000); Obj(0x60000, "AutoChessBattleSceneHelpBattleData", "");
+            Pointer(0x60000 + 24, 0x61000); Obj(0x61000, "HelpBattleData", Battle);
+            Pointer(0x61000 + 24, 0x62000); List(0x62000, 0x63000, 2);
+            Pointer(0x61000 + 16, 0x66000); List(0x66000, 0x67000, 2);
+            Number(0x67000 + 32, 1); Number(0x67000 + 36, 0);
+            for (int i = 0; i < 2; i++)
+            {
+                int p = 0x64000 + i * 0x1000;
+                Pointer(0x63000 + 32 + i * 8, p); Obj(p, "EscapedEnemyInfo", Battle);
+                Number(p + 16, 7 + i); Number(p + 40, 1); Number(p + 48, 0);
+            }
+        }
+
+        public void BossEncounter(string stage, string mode, bool hidden, string boss, string hiddenBoss, int hp)
+        {
+            Pointer(0x45000 + 88, 0x70000); Obj(0x70000, "AutoChessBattleSceneBossBattleData", "");
+            Pointer(0x70000 + 24, 0x71000); Obj(0x71000, "BossBattleData", Battle); Number(0x71000 + 16, hp);
+            Pointer(0x45000 + 16, 0x72000); Obj(0x72000, "AutoChessSceneGameData", "");
+            Pointer(0x72000 + 24, 0x73000); Obj(0x73000, "SceneGameData", Battle);
+            StringField(0x73000 + 56, stage); StringField(0x73000 + 16, mode);
+            Pointer(0x45000 + 104, 0x74000); Obj(0x74000, "AutoChessBattleBossRoundInfoData", "");
+            Pointer(0x74000 + 24, 0x75000); Obj(0x75000, "BossRoundInfo", Battle);
+            Byte(0x75000 + 16, 1); Byte(0x75000 + 17, (byte)(hidden ? 1 : 0));
+            StringField(0x75000 + 24, boss); StringField(0x75000 + 32, hiddenBoss);
+        }
+
         public void SetSdkWithWrongBase()
         {
             long impostor = Class("SDKInterfaceWIN", "U8.SDK");
@@ -252,11 +371,11 @@ public class GameRoomMemoryReaderTests
             Obj(0x62000, "AutoChessMultiMatchViewModel", Game); Number(0x62000 + 20, 1); Number(0x62000 + 24, 0);
         }
 
-        public GameRoomObservation? Read()
+        public GameRoomObservation? Read(GarrisonSnapshot? garrison = null)
         {
             _seen = 0;
             return new GameRoomMemoryReader(Module, Bytes, (p, n, ns) => _types.GetValueOrDefault(p) == (n, ns),
-                p => _strings[p]).Read();
+                p => _strings[p]).Read(garrison);
         }
 
         private long Class(string name, string ns) { var p = _next += 0x200; _types.Add(p, (name, ns)); return p; }

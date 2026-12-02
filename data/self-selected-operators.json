@@ -594,6 +594,16 @@
       "additionalCovenants": []
     },
     {
+      "name": "莫菲丝",
+      "iconPath": "icons/operators/莫菲丝.png",
+      "tier": 0,
+      "selfSelected": true,
+      "coreCovenants": [
+        "维多利亚"
+      ],
+      "additionalCovenants": []
+    },
+    {
       "name": "莱伊",
       "iconPath": "icons/operators/莱伊.png",
       "tier": 0,

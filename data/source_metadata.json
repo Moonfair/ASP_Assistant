@@ -1,31 +1,31 @@
 {
-  "season": "规程 (V3_1)",
+  "season": "规程 (V3_1_1)",
   "seasonCode": "act3autochess",
-  "versionCode": "V3_1",
-  "operatorCount": 145,
+  "versionCode": "V3_1_1",
+  "operatorCount": 146,
   "equipmentCount": 70,
   "strategyCount": 61,
   "sources": [
     {
       "url": "https://torappu.prts.wiki/gamedata/latest/excel/character_table.json",
-      "fetchedAt": "2026-11-08T11:03:14.976823+00:00",
-      "lastModified": "Sun, 08 Nov 2026 08:04:22 GMT",
-      "etag": "\"6af02d06.02aaa04b-7db470\"",
-      "sha256": "bf578356c458a03242eb82568b82f1e24391767990e57d25d480c465fd7d2267"
+      "fetchedAt": "2026-12-02T14:58:46.249550+00:00",
+      "lastModified": "Wed, 02 Dec 2026 08:46:26 GMT",
+      "etag": "\"6b0fdae2.2a8c65ac-809b55\"",
+      "sha256": "a27f7eb855aa19b30924dcc324ca28976a4020bd1ab7cb86fb0b616628488027"
     },
     {
       "url": "https://torappu.prts.wiki/gamedata/latest/excel/activity_table.json",
-      "fetchedAt": "2026-11-08T11:03:16.142218+00:00",
-      "lastModified": "Sun, 08 Nov 2026 08:03:41 GMT",
-      "etag": "\"6af02cdd.20536cca-838201\"",
-      "sha256": "5a40a41e4523a3ce84cbee1b60477fff9813d954510e9c42dea192dc3b56864e"
+      "fetchedAt": "2026-12-02T14:58:45.762863+00:00",
+      "lastModified": "Wed, 02 Dec 2026 08:47:11 GMT",
+      "etag": "\"6b0fdb0f.04f110b5-9df929\"",
+      "sha256": "16b7fbda9083b08d90bb7c65705f8c05fbab30b5caa48b38afa287ee6e5ea915"
     },
     {
       "url": "https://torappu.prts.wiki/gamedata/latest/excel/skin_table.json",
-      "fetchedAt": "2026-11-08T11:03:54.764595+00:00",
-      "lastModified": "Sun, 08 Nov 2026 08:04:26 GMT",
-      "etag": "\"6af02d0a.0df856bf-29ff12\"",
-      "sha256": "eee9d1b0c41539c3360d1f26a6356cb3cf75c5543be4f15b2612c3a5709ab4df"
+      "fetchedAt": "2026-12-02T14:58:36.352139+00:00",
+      "lastModified": "Wed, 02 Dec 2026 08:46:13 GMT",
+      "etag": "\"6b0fdad5.11189eb9-2a491e\"",
+      "sha256": "b0c12c0682097e09d38757ec61aeb6f9f8dc412500bdc0d4213b1620c2b5da6b"
     }
   ]
 }

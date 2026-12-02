@@ -9,6 +9,7 @@
     <InternalsVisibleTo Include="ASPAssistant.Tests" />
     <EmbeddedResource Include="Services\UpdateInstaller.ps1" LogicalName="ASPAssistant.Core.UpdateInstaller.ps1" />
     <EmbeddedResource Include="Resources\MuMuBattle.dex" LogicalName="ASPA.MuMuBattle.dex" />
+    <EmbeddedResource Include="Resources\PrtsBossHealth.json" LogicalName="ASPA.PrtsBossHealth.json" />
   </ItemGroup>
 
   <ItemGroup>

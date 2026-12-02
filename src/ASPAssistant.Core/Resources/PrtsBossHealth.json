@@ -1,0 +1,154 @@
+{
+  "Stages": [
+    "act3autochess_m01",
+    "act3autochess_m02",
+    "act3autochess_m03",
+    "act3autochess_m04",
+    "act3autochess_m05",
+    "act3autochess_m06",
+    "act3autochess_m09",
+    "act3autochess_m10",
+    "act3autochess_m11",
+    "act3autochess_m12"
+  ],
+  "Bosses": {
+    "boss_1": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 312048,
+        "mode_multi_normal": 1040160,
+        "mode_multi_hard": 2600400,
+        "mode_multi_abyss": 6501000
+      }
+    },
+    "boss_2": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 145800,
+        "mode_multi_normal": 486000,
+        "mode_multi_hard": 1215000,
+        "mode_multi_abyss": 3037500
+      }
+    },
+    "boss_3": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 317520,
+        "mode_multi_normal": 1058400,
+        "mode_multi_hard": 2646000,
+        "mode_multi_abyss": 6615000
+      }
+    },
+    "boss_4": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 314640,
+        "mode_multi_normal": 1048800,
+        "mode_multi_hard": 2622000,
+        "mode_multi_abyss": 6555000
+      }
+    },
+    "boss_6": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 279720,
+        "mode_multi_normal": 932400,
+        "mode_multi_hard": 2331000,
+        "mode_multi_abyss": 5827500
+      }
+    },
+    "boss_7": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 319968,
+        "mode_multi_normal": 1066560,
+        "mode_multi_hard": 2666400,
+        "mode_multi_abyss": 6666000
+      }
+    },
+    "boss_8": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 1723680,
+        "mode_multi_hard": 4309200,
+        "mode_multi_abyss": 10773000
+      }
+    },
+    "boss_9": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 1291680,
+        "mode_multi_hard": 3229200,
+        "mode_multi_abyss": 8073000
+      }
+    },
+    "boss_10": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 2252640,
+        "mode_multi_hard": 5631600,
+        "mode_multi_abyss": 14079000
+      }
+    },
+    "boss_11": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 191520,
+        "mode_multi_normal": 638400,
+        "mode_multi_hard": 1596000,
+        "mode_multi_abyss": 3990000
+      }
+    },
+    "boss_12": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 298800,
+        "mode_multi_normal": 996000,
+        "mode_multi_hard": 2490000,
+        "mode_multi_abyss": 6225000
+      }
+    },
+    "boss_13": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 166320,
+        "mode_multi_normal": 554400,
+        "mode_multi_hard": 1386000,
+        "mode_multi_abyss": 3465000
+      }
+    },
+    "boss_14": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 1316700,
+        "mode_multi_hard": 3291750,
+        "mode_multi_abyss": 8229375
+      }
+    },
+    "boss_15": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 1703160,
+        "mode_multi_hard": 4257900,
+        "mode_multi_abyss": 10644750
+      }
+    },
+    "boss_16": {
+      "Hidden": true,
+      "Hp": {
+        "mode_multi_normal": 1311500,
+        "mode_multi_hard": 3278750,
+        "mode_multi_abyss": 8196875
+      }
+    },
+    "boss_17": {
+      "Hidden": false,
+      "Hp": {
+        "mode_multi_funny": 119340,
+        "mode_multi_normal": 397800,
+        "mode_multi_hard": 994500,
+        "mode_multi_abyss": 2486250
+      }
+    }
+  }
+}
