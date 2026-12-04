@@ -90,7 +90,8 @@ internal static class BattleDataSession
             await publish(new(BattleFeedState.WaitingForClient));
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 5) { await publish(new(BattleFeedState.PermissionRequired)); }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException) { await publish(new(BattleFeedState.PermissionRequired)); }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException or IOException)
         {
             AppLogger.Warn("BattleData", ex.Message);
             await publish(new(BattleFeedState.ConnectionFailed));

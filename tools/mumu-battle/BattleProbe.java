@@ -9,10 +9,11 @@ import java.util.regex.Pattern;
 /** One selected Arknights process. Read only; stdin is a heartbeat, not a memory API. */
 public final class BattleProbe {
     private static final long TYPE_SLOT = 0xcf2e378L, TYPE_TABLE = 0xd38b4b8L;
-    private static final byte[] BUILD_ID = {
-        0x77,0x70,0x02,0x71,(byte)0xce,(byte)0xe9,0x1e,0x0d,0x79,(byte)0xe4,
-        (byte)0xe7,(byte)0x8f,0x30,0x2a,0x20,(byte)0xb6,(byte)0xaa,0x54,(byte)0xe6,(byte)0xf9
-    };
+    // Verify the loaded image's format and ABI, not its release or build note.
+    static boolean arm64Image(byte[] elf) {
+        return elf.length >= 20 && elf[0]==0x7f && elf[1]=='E' && elf[2]=='L' && elf[3]=='F' &&
+            elf[4]==2 && elf[5]==1 && elf[6]==1 && le(elf).getShort(16)==3 && le(elf).getShort(18)==183;
+    }
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_#.-]{1,110}");
     private final RandomAccessFile mem;
     private long[] previous;
@@ -60,7 +61,7 @@ public final class BattleProbe {
     }
     private String idle() { previous=null; return "idle"; }
 
-    // Layout is fixed to the ELF build ID above. The four float slots and the
+    // A candidate layout must pass the object checks on every sample. The four float slots and the
     // fixed-point clock deliberately match ArknightsBattleReader.ReadFrame.
     String sample(long k) throws IOException {
         klass(k,"BattleController","Torappu.Battle");
@@ -179,7 +180,7 @@ public final class BattleProbe {
             if(base==0) { System.out.println("boot"); return; }
             try(RandomAccessFile file=new RandomAccessFile(proc+"/mem","r")) {
                 BattleProbe probe=new BattleProbe(file);
-                if(!Arrays.equals(probe.bytes(base+0x3990,20), BUILD_ID)) { System.out.println("unsupported"); return; }
+                if(!arm64Image(probe.bytes(base,20))) { System.out.println("unsupported"); return; }
                 // Host owns pacing. EOF (including adb disconnect) releases all resources.
                 BufferedReader in=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.US_ASCII));
                 System.out.println("ready");

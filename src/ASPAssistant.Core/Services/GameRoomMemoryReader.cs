@@ -2,9 +2,9 @@ using System.ComponentModel;
 
 namespace ASPAssistant.Core.Services;
 
-// Windows x64 2.7.91. ArknightsBattleReader.Open checks the executable, assembly and metadata hashes.
+// Windows x64 candidate layout. Accept only bounded roots and a consistent, typed room sample.
 // Only the public account, team, scene and dialog fields below are sampled, individually.
-internal sealed partial class GameRoomMemoryReader(long module, Func<long, int, byte[]> read,
+internal sealed partial class GameRoomMemoryReader(LoadedGameImage module, Func<long, int, byte[]> read,
     Func<long, string, string, bool> typeMatches, Func<long, string> readString)
 {
     private const string Game = "Torappu.UI.AutoChess", Server = Game + ".Server";
@@ -12,18 +12,20 @@ internal sealed partial class GameRoomMemoryReader(long module, Func<long, int, 
     private const int Parent = 88, StaticFields = 184;
     private readonly Dictionary<(long Address, int Length), byte[]> _sample = [];
 
-    internal GameRoomObservation? Read(GarrisonSnapshot? garrison = null)
+    internal GameRoomObservation? Read(GarrisonSnapshot? garrison, out bool interrupted)
     {
+        interrupted = false;
         _sample.Clear();
         try
         {
             var result = Capture(garrison);
             // Scene changes, player-state packets, and page navigation can all occur during one poll.
-            return result != null && _sample.All(p => p.Value.AsSpan().SequenceEqual(read(p.Key.Address, p.Key.Length)))
-                ? result : null;
+            if (result == null) return null;
+            Require(_sample.All(p => p.Value.AsSpan().SequenceEqual(read(p.Key.Address, p.Key.Length))));
+            return result;
         }
-        catch (InvalidDataException) { return null; }
-        catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { return null; }
+        catch (InvalidDataException) { interrupted = true; return null; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { interrupted = true; return null; }
     }
 
     private GameRoomObservation? Capture(GarrisonSnapshot? garrison)
@@ -152,7 +154,7 @@ internal sealed partial class GameRoomMemoryReader(long module, Func<long, int, 
     private long Singleton(int classRva, long unresolved, string name, string ns, string? concreteSubclass,
         params (string Name, string Namespace)[] parents)
     {
-        long klass = Pointer(module + classRva);
+        long klass = Pointer(module.Slot(classRva));
         if (klass == unresolved) return 0;
         Require(IsPointer(klass) && typeMatches(klass, name, ns));
         long owner = klass;

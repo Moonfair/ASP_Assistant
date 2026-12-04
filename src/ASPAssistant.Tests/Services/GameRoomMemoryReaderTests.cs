@@ -5,6 +5,19 @@ namespace ASPAssistant.Tests.Services;
 
 public class GameRoomMemoryReaderTests
 {
+    [Theory]
+    [InlineData(180_000_000, true)]
+    [InlineData(240_000_000, true)]
+    [InlineData(1_024, false)]
+    public void DifferentImageSizesAcceptOnlyReadableRoomRoots(int loadedSize, bool readable)
+    {
+        var game = new Sample();
+        game.EnterLobby();
+        var room = game.Read(moduleSize: loadedSize);
+        Assert.Equal(readable, room?.Phase == "lobby");
+        if (!readable) Assert.Null(room);
+    }
+
     [Fact]
     public void BattleFeedCanCarryAnIndependentRoomObservation()
     {
@@ -371,11 +384,11 @@ public class GameRoomMemoryReaderTests
             Obj(0x62000, "AutoChessMultiMatchViewModel", Game); Number(0x62000 + 20, 1); Number(0x62000 + 24, 0);
         }
 
-        public GameRoomObservation? Read(GarrisonSnapshot? garrison = null)
+        public GameRoomObservation? Read(GarrisonSnapshot? garrison = null, int moduleSize = 226140160)
         {
             _seen = 0;
-            return new GameRoomMemoryReader(Module, Bytes, (p, n, ns) => _types.GetValueOrDefault(p) == (n, ns),
-                p => _strings[p]).Read(garrison);
+            return new GameRoomMemoryReader(new(Module, moduleSize), Bytes, (p, n, ns) => _types.GetValueOrDefault(p) == (n, ns),
+                p => _strings[p]).Read(garrison, out _);
         }
 
         private long Class(string name, string ns) { var p = _next += 0x200; _types.Add(p, (name, ns)); return p; }

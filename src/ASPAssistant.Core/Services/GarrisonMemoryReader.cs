@@ -15,7 +15,7 @@ public sealed record GarrisonSnapshot(int Round, int PlayerIndex, int? Health, i
     internal Dictionary<string, int>? EscapedByUid { get; init; }
 }
 
-// Windows 2.7.91 x64. ArknightsBattleReader validates the three build hashes before this layout is used.
+// Candidate x64 layout. Validate the controller, types, field bounds and snapshot consistency before use.
 // Paths come from BattleController.m_singletonHost and AutoChessDataCenter.get_selfPlayerData.
 internal sealed partial class GarrisonMemoryReader(Func<long, int, byte[]> read, Func<long, string, string, bool> isObject,
     Func<long, string> readId)

@@ -195,14 +195,14 @@ public partial class BattleDataView : UserControl
             BattleFeedState.WaitingForClient when muMu => "等待 MuMu 实例中的明日方舟",
             BattleFeedState.WaitingForRound when muMu => "已连接 MuMu，等待进入战斗。",
             BattleFeedState.PermissionRequired when muMu => "MuMu 未授予读取权限。请在模拟器中开启 Root 后重新连接。",
-            BattleFeedState.UnsupportedBuild when muMu => "当前安卓客户端尚未适配。支持 ARM64 版 2.7.91。",
+            BattleFeedState.UnsupportedBuild when muMu => "未识别为 ARM64 游戏客户端。",
             BattleFeedState.ConnectionFailed when muMu => "MuMu 战斗采集未连接。请检查所选实例的 ADB，且只运行一个明日方舟客户端。",
             BattleFeedState.Connecting => "正在连接 PC 客户端…",
             BattleFeedState.WindowsOnly => "当前来源无法读取干员伤害。战斗统计支持官方 PC 客户端和 MuMu。",
             BattleFeedState.WaitingForRound => "已连接 PC 客户端，等待进入战斗。",
             BattleFeedState.PermissionRequired => "Windows 需要授权才能读取战斗数据。",
-            BattleFeedState.UnsupportedBuild => "当前客户端版本尚未适配。已验证的 PC 版本为 2.7.91。",
-            BattleFeedState.ReadInterrupted => "正在重新同步战斗数据…",
+            BattleFeedState.UnsupportedBuild => "未识别为官方 Windows x64 客户端。",
+            BattleFeedState.ReadInterrupted => "战斗数据尚未通过校验，正在重试…",
             BattleFeedState.ConnectionFailed => "战斗数据连接已中断。",
             _ => "等待官方 PC 客户端"
         };
@@ -216,8 +216,7 @@ public partial class BattleDataView : UserControl
     {
         // The same controller can keep publishing Live frames throughout preparation.
         var phase = stage?.State;
-        bool newFrameOnlyRound = stage == null && update is { State: BattleFeedState.Live, Garrison: null,
-            GarrisonInterrupted: false, Sample: { Ended: false } sample } && _last?.Round != sample.Round;
+        bool newFrameOnlyRound = stage == null && HasIndependentNewRound(update);
         if (phase is 4 or 5 or 6 || newFrameOnlyRound) // Battle, help battle, boss battle, or frame-only feed
         {
             if (_waitingForCombatPhase) ClearDisplayedBattle();
@@ -234,6 +233,11 @@ public partial class BattleDataView : UserControl
         }
         return update.State;
     }
+
+    private bool HasIndependentNewRound(BattleUpdate update) =>
+        update is { State: BattleFeedState.Live, Sample: { Ended: false } sample } && _last?.Round != sample.Round &&
+        // If phase data is incomplete, a new round with measured damage is still a usable battle.
+        ((update.Garrison == null && !update.GarrisonInterrupted) || sample.Operators.Values.Any(row => row.Damage > 0));
 
     private void ClearDisplayedBattle()
     {
@@ -252,8 +256,7 @@ public partial class BattleDataView : UserControl
         if (stage is not { State: GarrisonPhase.BossBattle })
         {
             if (_bossRound.HasValue && (stage?.State is 4 or 5 ||
-                (stage == null && update is { State: BattleFeedState.Live, Garrison: null, GarrisonInterrupted: false, Sample: { Ended: false } frame }
-                    && _last != null && frame.Round != _last.Round)))
+                (stage == null && _last != null && HasIndependentNewRound(update))))
                 ClearBossDamage();
             return; // Settlement, waiting and transient read errors keep the last board.
         }

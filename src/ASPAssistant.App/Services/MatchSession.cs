@@ -83,10 +83,11 @@ internal sealed class MatchSession : IDisposable
             SetUnavailable(update.State switch
             {
                 BattleFeedState.WindowsOnly => "自动识别房间需要使用官方 Windows 客户端。",
-                BattleFeedState.UnsupportedBuild => "当前游戏版本尚未适配房间读取。",
+                BattleFeedState.UnsupportedBuild => "未识别为可读取房间的官方 Windows x64 客户端。",
                 BattleFeedState.PermissionRequired => "请在「数据」页点击“授权读取”，以识别游戏房间。",
                 BattleFeedState.ConnectionFailed => "读取连接已中断，可在「数据」页重新连接。",
                 BattleFeedState.WaitingForClient => "等待官方 Windows 客户端。",
+                _ when update.RoomInterrupted => "房间数据尚未通过校验，正在重试…",
                 _ => "正在读取游戏账号和房间…"
             });
             return;

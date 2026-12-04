@@ -399,6 +399,22 @@ public class BattleDataViewTests
         });
     }
 
+    [Fact]
+    public void VerifiedDamageInANewRoundSurvivesUnreadableGarrisonAndRoom()
+    {
+        LineupPerformanceTests.RunSta(() =>
+        {
+            var view = new BattleDataView();
+            var old = new BattleFrame(1, 30, 1, false, new() { ["first"] = new(15, 0, 0, 0) });
+            view.Present(new(BattleFeedState.Live, old));
+            view.Present(new(BattleFeedState.WaitingForRound, Garrison: new(2, 0, null, null, null, null,
+                null, null, null, null, Phase: new(3, 3, null))));
+            var next = new BattleFrame(2, 30, 1, false, new() { ["next"] = new(81, 0, 0, 0) });
+            view.Present(new BattleUpdate(BattleFeedState.Live, next, GarrisonInterrupted: true) { RoomInterrupted = true });
+            Assert.Equal("81", view.TotalDamage.Text);
+        });
+    }
+
     private static IEnumerable<string> Texts(DependencyObject root) => Visuals<TextBlock>(root).Select(t => t.Text);
 
     [Fact]

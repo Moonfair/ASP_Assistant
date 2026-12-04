@@ -18,6 +18,19 @@ public class MatchSessionTests
     private static BattleUpdate Sample(GameRoomObservation game) => new(BattleFeedState.WaitingForRound, Room: game);
 
     [Fact]
+    public void VerifiedRoomIsIndependentOfInterruptedDamageAndInvalidRoomIsNotSynced()
+    {
+        using var client = new LineupSiteClient("", new Handler((_, _, _) => Reply("idle", null)));
+        using var session = new MatchSession(client);
+        session.Observe(new(BattleFeedState.ReadInterrupted, Room: Room("new")));
+        Assert.Equal("new", session.Observation?.RoomId);
+        session.Observe(new BattleUpdate(BattleFeedState.Live) { RoomInterrupted = true });
+        Assert.Null(session.Observation);
+        Assert.False(session.IsSynchronized);
+        Assert.Contains("校验", session.MemoryStatus);
+    }
+
+    [Fact]
     public void OnlyTheEditablePreferencesAreRestoredAcrossRestarts()
     {
         var path = Directory.CreateTempSubdirectory();

@@ -53,6 +53,16 @@ public final class BattleProbeTest {
         File file=Files.createTempFile("aspa-battle", ".fixture").toFile();
         try (RandomAccessFile mem = new RandomAccessFile(file, "rw")) {
             f=mem;
+            // A changed build note must neither authorise a wrong ABI nor veto a valid ARM64 ELF.
+            byte[] elf = new byte[20];
+            elf[0]=0x7f; elf[1]='E'; elf[2]='L'; elf[3]='F'; elf[4]=2; elf[5]=1; elf[6]=1;
+            elf[16]=3; elf[18]=(byte)183;
+            if(!BattleProbe.arm64Image(elf)) throw new AssertionError("unexpected build rejected");
+            for (int i : new int[]{0,4,5,6,16,18}) {
+                byte old=elf[i]; elf[i]=0;
+                if(BattleProbe.arm64Image(elf)) throw new AssertionError("invalid ELF accepted at "+i);
+                elf[i]=old;
+            }
             long k=0x10000, parent=0x11000, slot=0x12000, controller=0x13000, clock=0x14000;
             type(k,"BattleController","Torappu.Battle"); type(parent,"SingletonMonoBehaviour`1","Torappu");
             u64(k+88,parent);u64(k+184,clock);u64(parent+184,slot);u64(slot,0);

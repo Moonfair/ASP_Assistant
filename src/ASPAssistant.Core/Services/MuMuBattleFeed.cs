@@ -42,8 +42,7 @@ public static class MuMuBattleFeed
         done
         if [ -z "$found" ]; then echo absent; exit 0; fi
         info=$(dumpsys package "$found")
-        if ! echo "$info" | grep -Eq '^[[:space:]]*versionName=2\.7\.91[[:space:]]*$' ||
-           ! echo "$info" | grep -Eq '^[[:space:]]*primaryCpuAbi=arm64-v8a[[:space:]]*$'; then echo unsupported; exit 0; fi
+        if ! echo "$info" | grep -Eq '^[[:space:]]*primaryCpuAbi=arm64-v8a[[:space:]]*$'; then echo unsupported; exit 0; fi
         if [ "$(id -u)" != 0 ] && [ "$(su -c 'id -u' 2>/dev/null)" != 0 ]; then echo permission; exit 0; fi
         """ + "\ncmd=" + Quote("sh -c " + Quote(Launch) + " aspa ") +
         "\"$gamepid $found\"\nif [ \"$(id -u)\" = 0 ]; then exec sh -c \"$cmd\"; else exec su -c \"$cmd\"; fi";
