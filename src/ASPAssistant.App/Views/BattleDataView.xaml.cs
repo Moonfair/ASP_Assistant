@@ -13,6 +13,7 @@ namespace ASPAssistant.App.Views;
 public partial class BattleDataView : UserControl
 {
     private readonly BattleStatistics _statistics = new();
+    private bool _loggedMeasuredPcFrame;
     private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, Dictionary<string, string>> _chessNames = new Dictionary<string, Dictionary<string, string>>();
     private int? _bossRound;
@@ -166,6 +167,12 @@ public partial class BattleDataView : UserControl
         ConnectButton.Content = !muMu && _state == BattleFeedState.PermissionRequired ? "授权读取" : "重新连接";
         if (_state == BattleFeedState.Live && update.Sample is { } frame)
         {
+            // One local confirmation per app session. Do not log UIDs, operators or raw values.
+            if (!muMu && !_loggedMeasuredPcFrame && frame.Operators.Values.Any(row => row.Damage > 0))
+            {
+                AppLogger.Info("BattleData", "Windows: 已接收并显示有效的非零干员伤害帧。");
+                _loggedMeasuredPcFrame = true;
+            }
             if (_last == null || _last.Round != frame.Round ||
                 frame.Frame < _last.Frame || frame.GameSeconds < _last.GameSeconds)
                 _instancesByName.Clear();

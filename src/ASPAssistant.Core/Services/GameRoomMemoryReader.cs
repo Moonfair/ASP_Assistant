@@ -5,7 +5,7 @@ namespace ASPAssistant.Core.Services;
 // Windows x64 candidate layout. Accept only bounded roots and a consistent, typed room sample.
 // Only the public account, team, scene and dialog fields below are sampled, individually.
 internal sealed partial class GameRoomMemoryReader(LoadedGameImage module, Func<long, int, byte[]> read,
-    Func<long, string, string, bool> typeMatches, Func<long, string> readString)
+    Func<long, string, string, bool> typeMatches, Func<long, string> readString, Func<(int Index, string Uid)?>? localBattleSeat = null)
 {
     private const string Game = "Torappu.UI.AutoChess", Server = Game + ".Server";
     private const string Battle = "Torappu.Battle.AutoChess", ServiceCore = "Torappu.SocketNetwork.SvrCom";
@@ -28,34 +28,79 @@ internal sealed partial class GameRoomMemoryReader(LoadedGameImage module, Func<
         catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { interrupted = true; return null; }
     }
 
+    // The new layout uses only the active gameplay page / game scene for self identity.
+    // Never guess which seat is ours from a nickname, the host flag or roster order.
+    private const int CurrentService = 147056400, CurrentPages = 147591080, CurrentPlayer = 147702624;
+    private bool CurrentServiceDeclared()
+    {
+        try
+        {
+            long klass = Pointer(module.Slot(CurrentService));
+            return klass == 0x20016065 || (IsPointer(klass) && typeMatches(klass, "AutoChessService", Server));
+        }
+        catch (InvalidDataException) { return false; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { return false; }
+    }
+
+    private string? PrepareUid(long page)
+    {
+        if (page == 0 || !IsObject(page, "AutoChessPreparePage", Game)) return null;
+        long controller = ObjectAt(page + 248, "AutoChessPrepareController", Game);
+        Require(Pointer(controller + 88) == page);
+        return IdAt(ObjectAt(controller + 152, "AutoChessPrepareModel", Game) + 80);
+    }
+
+    private string? DisplayName(bool current)
+    {
+        long player = Singleton(current ? CurrentPlayer : 0x8b68e20, current ? 0x20020687 : 0x20020123,
+            "PlayerData", "Torappu", null, ("Singleton`1", "Torappu"));
+        if (player == 0) return null;
+        return NameAt(ObjectAt(ObjectAt(player + 32, "PlayerDataModel", "Torappu") + 32, "PlayerStatus", "Torappu") + 16);
+    }
+
     private GameRoomObservation? Capture(GarrisonSnapshot? garrison)
     {
-        // AutoChessPrepareModel.LoadData uses U8SDKInterface's public UID getter (instance + 104).
-        long sdk = Singleton(0x8b03820, 0x20027ce5, "U8SDKInterface", "U8.SDK", "SDKInterfaceWIN");
-        long player = Singleton(0x8b68e20, 0x20020123, "PlayerData", "Torappu", null, ("Singleton`1", "Torappu"));
-        if (sdk == 0 || player == 0) return null;
-        var model = ObjectAt(player + 32, "PlayerDataModel", "Torappu");
-        var status = ObjectAt(model + 32, "PlayerStatus", "Torappu");
-        var identity = new GameRoomObservation(IdAt(sdk + 104), NameAt(status + 16), null, null, "idle", []);
-
-        // All three Start paths initialise this type reference. Stop disposes the mode and clears the
-        // ServiceCoreBase singleton even if Unity still retains objects from the previous room.
-        long service = Singleton(0x8c61c70, 0x20015cb7, "AutoChessService", Server, null,
-            ("ServiceBase`2", ServiceCore), ("ServiceCoreBase`1", ServiceCore));
-        if (service == 0) return ReadSoloQueue(identity);
+        bool current = CurrentServiceDeclared();
+        if (!current) _sample.Clear(); // A rejected candidate is not part of the legacy snapshot.
+        GameRoomObservation? identity = null;
+        if (!current)
+        {
+            long sdk = Singleton(0x8b03820, 0x20027ce5, "U8SDKInterface", "U8.SDK", "SDKInterfaceWIN");
+            if (sdk == 0 || DisplayName(false) is not { } name) return null;
+            identity = new(IdAt(sdk + 104), name, null, null, "idle", []);
+        }
+        GameRoomObservation? IdleOnPage(long page)
+        {
+            if (identity != null) return identity;
+            return PrepareUid(page) is { } uid && DisplayName(true) is { } name
+                ? new(uid, name, null, null, "idle", []) : null;
+        }
+        long service = Singleton(current ? CurrentService : 0x8c61c70, current ? 0x20016065 : 0x20015cb7,
+            "AutoChessService", Server, null, ("ServiceBase`2", ServiceCore), ("ServiceCoreBase`1", ServiceCore));
+        if (service == 0)
+        {
+            long page = ActivePage(current);
+            return page != 0 && IdleOnPage(page) is { } idle ? ReadSoloQueue(idle, page) : null;
+        }
         long mode = Pointer(service + 40);
-        if (IsObject(mode, "AutoChessTrainingServiceMode", Server)) return identity;
+        if (IsObject(mode, "AutoChessTrainingServiceMode", Server)) return identity ?? IdleOnPage(ActivePage(current));
         Require(IsObject(mode, "AutoChessServiceMode", Server));
         long battleServer = ObjectAt(mode + 40, "AutoChessBattleServer", Server);
         long battleInfo = ObjectAt(battleServer + 200, "AutoChessServiceBattleInfo", Server);
         long phase = Pointer(service + 24);
         if (Flag(battleInfo + 16))
-            return IsObject(phase, "AutoChessServiceBattlePhase", Server)
-                ? ReadBattle(identity, battleServer, battleInfo, garrison) : null;
-        return IsObject(phase, "AutoChessServiceTeamPhase", Server) ? ReadTeam(identity, mode) : null;
+        {
+            if (!IsObject(phase, "AutoChessServiceBattlePhase", Server)) return null;
+            if (identity != null) return ReadBattle(identity.SelfUid, identity.Nickname, null, battleServer, battleInfo, garrison);
+            var self = localBattleSeat?.Invoke();
+            return self is { } seat ? ReadBattle(seat.Uid, null, seat.Index, battleServer, battleInfo, garrison) : null;
+        }
+        if (!IsObject(phase, "AutoChessServiceTeamPhase", Server)) return null;
+        var selfUid = identity?.SelfUid ?? PrepareUid(ActivePage(current));
+        return selfUid == null ? null : ReadTeam(selfUid, identity?.Nickname, mode);
     }
 
-    private GameRoomObservation? ReadTeam(GameRoomObservation identity, long mode)
+    private GameRoomObservation? ReadTeam(string selfUid, string? nickname, long mode)
     {
         long team = ObjectAt(mode + 80, "AutoChessServiceTeamInfo", Server);
         int state = Number(team + 24);
@@ -81,11 +126,11 @@ internal sealed partial class GameRoomMemoryReader(LoadedGameImage module, Func<
             seats[i] = new(uid, NameAt(member + 24), uid == host || playerState == 1);
         }
         Require(host == null || seats.Any(s => s.Uid == host));
-        ValidateSeats(seats, identity.SelfUid);
-        return identity with { RoomId = roomId, HostUid = host, Phase = phase, Members = seats };
+        ValidateSeats(seats, selfUid);
+        return new(selfUid, nickname ?? seats.Single(s => s.Uid == selfUid).Nickname, roomId, host, phase, seats);
     }
 
-    private GameRoomObservation ReadBattle(GameRoomObservation identity, long server, long info, GarrisonSnapshot? garrison)
+    private GameRoomObservation ReadBattle(string selfUid, string? nickname, int? selfIndex, long server, long info, GarrisonSnapshot? garrison)
     {
         // _HandleAllStateSync passes this battle server's own join-entry ID into BattleInfo.Fill(sceneId).
         // This path also runs on a direct reconnect when there is no team server or known lobby.
@@ -109,23 +154,28 @@ internal sealed partial class GameRoomMemoryReader(LoadedGameImage module, Func<
             seats[i] = new(IdAt(member + 24), NameAt(card + 16), false);
             Require(owners.TryAdd(index, seats[i].Uid));
         }
-        ValidateSeats(seats, identity.SelfUid);
-        return identity with { RoomId = sceneId, Phase = "playing", Members = seats,
-            RoundStats = seats.Length > 1 ? StableSection(r => r.ReadRound(scene, identity.SelfUid, owners, garrison)) : null };
+        ValidateSeats(seats, selfUid);
+        Require(selfIndex == null || owners.GetValueOrDefault(selfIndex.Value) == selfUid);
+        return new(selfUid, nickname ?? seats.Single(s => s.Uid == selfUid).Nickname, sceneId, null, "playing", seats)
+        { RoundStats = seats.Length > 1 ? StableSection(r => r.ReadRound(scene, selfUid, owners, garrison)) : null };
     }
 
-    private GameRoomObservation? ReadSoloQueue(GameRoomObservation identity)
+    private long ActivePage(bool current)
     {
-        // The solo queue opens a dialog on AutoChessPreparePage before the player joins any team.
-        long pages = Singleton(0x8b47130, 0x20028559, "UIPageController", "Torappu.UI", null,
-            ("SingletonMonoBehaviour`1", "Torappu"));
-        if (pages == 0 || Pointer(pages + 16) == 0 || Flag(pages + 120)) return null;
+        long pages = Singleton(current ? CurrentPages : 0x8b47130, current ? 0x20028ba7 : 0x20028559,
+            "UIPageController", "Torappu.UI", null, ("SingletonMonoBehaviour`1", "Torappu"));
+        if (pages == 0 || Pointer(pages + 16) == 0 || Flag(pages + 120)) return 0;
         var stack = ObjectAt(pages + 104, "List`1", "System.Collections.Generic");
         var (stackArray, depth) = ListStorage(stack, 256);
-        if (depth == 0) return null;
+        if (depth == 0) return 0;
         // UIPageController._PeekPageStack returns the last 32-byte StackElmt; pageInst is its second word.
         long page = Pointer(stackArray + 40 + (depth - 1) * 32);
         Require(IsPointer(page) && IsPointer(Pointer(page + 16)));
+        return page;
+    }
+
+    private GameRoomObservation? ReadSoloQueue(GameRoomObservation identity, long page)
+    {
         if (!IsObject(page, "AutoChessPreparePage", Game)) return identity;
         var manager = ObjectAt(page + 256, "UICompDialogMgr", "Torappu.UI");
         var dialogs = ObjectAt(manager + 16, "ListDict`2", "Torappu");

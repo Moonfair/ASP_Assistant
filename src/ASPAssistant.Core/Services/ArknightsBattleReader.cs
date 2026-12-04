@@ -28,8 +28,8 @@ public sealed record BattleStage(int State, int Round, int PlayerIndex, string? 
 /// <summary>Reads the fixed-step clock and character counters on the selected Windows client when the sampled objects validate.</summary>
 public sealed class ArknightsBattleReader : IDisposable
 {
-    // Last verified on 2.7.91. These are candidates, not proof of compatibility.
-    private const int BattleTypeRva = 145816640, SingletonTypeRva = 148525152;
+    // Entries in the shipped x64 metadata. Candidate order is not a version gate.
+    private const int CurrentBattleType = 147274440, LegacyBattleType = 145816640, LegacySingletonType = 148525152;
     private const int ClassParent = 88, StaticFields = 184, NativeObject = 16;
     private const int BattleLogger = 224, Level = 352, State = 552, Frame = 20, PlayTime = 24;
     private const int LoggerOwner = 24, LoggerStats = 48, CharacterRows = 48, DamageByType = 56;
@@ -45,6 +45,11 @@ public sealed class ArknightsBattleReader : IDisposable
     private int _round;
 
     private ArknightsBattleReader(SafeProcessHandle process, LoadedGameImage module) => (_process, _module) = (process, module);
+
+    // Replay validated data shapes without attaching a test to any game process.
+    private readonly Func<long, int, byte[]>? _replay;
+    internal ArknightsBattleReader(LoadedGameImage module, Func<long, int, byte[]> replay)
+        : this(new SafeProcessHandle(IntPtr.Zero, false), module) => _replay = replay;
 
     public static ArknightsBattleReader? Open(uint expectedWindowPid, out BattleFeedState state)
     {
@@ -96,7 +101,8 @@ public sealed class ArknightsBattleReader : IDisposable
         catch (InvalidDataException) { battle = battle with { GarrisonInterrupted = true }; }
         catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998)
         { battle = battle with { GarrisonInterrupted = true }; }
-        var room = new GameRoomMemoryReader(_module, Bytes, TypeMatches, GameIdentifier);
+        var room = new GameRoomMemoryReader(_module, Bytes, TypeMatches, GameIdentifier,
+            () => new GarrisonMemoryReader(Bytes, IsObject, GameIdentifier).ReadLocalSeat(FindController));
         var observation = room.Read(battle.Garrison, out var interrupted);
         return battle with { Room = observation, RoomInterrupted = interrupted };
     }
@@ -113,27 +119,67 @@ public sealed class ArknightsBattleReader : IDisposable
         return new(BattleFeedState.ReadInterrupted);
     }
 
+    private enum Roots { Unbound, Current, Legacy }
+    private Roots _boundRoots;
+
     private (long Slot, long Controller) FindController()
     {
-        var type = Long(_module.Slot(BattleTypeRva));
-        var parent = Long(_module.Slot(SingletonTypeRva));
+        if (_boundRoots != Roots.Unbound)
+            return FromRoots(_boundRoots, out _, out _);
+        bool pending = false;
+        for (var roots = Roots.Current; roots <= Roots.Legacy; roots++)
+        {
+            try
+            {
+                var sample = FromRoots(roots, out bool verified, out bool uninitialized);
+                if (verified)
+                {
+                    _boundRoots = roots; // Only after a typed controller class AND its parent agreed.
+                    return sample;
+                }
+                pending |= uninitialized;
+            }
+            catch (InvalidDataException) { }
+            catch (Win32Exception ex) when (ex.NativeErrorCode is 299 or 487 or 998) { }
+        }
+        Require(pending);
+        return default;
+    }
+
+    private (long Slot, long Controller) FromRoots(Roots roots, out bool verified, out bool uninitialized)
+    {
+        verified = uninitialized = false;
+        var type = Long(_module.Slot(roots == Roots.Current ? CurrentBattleType : LegacyBattleType));
+        // The current primary declaration has a known lazy-initialisation token. Do not
+        // follow an uninitialised token or borrow a generic singleton from a different layout.
+        long parent = roots == Roots.Legacy ? Long(_module.Slot(LegacySingletonType)) : 0;
         if (IsPointer(type))
         {
             CheckType(type, "BattleController", "Torappu.Battle");
             var declaredParent = Long(type + ClassParent);
-            Require(!IsPointer(parent) || parent == declaredParent);
+            Require(IsPointer(declaredParent) && (!IsPointer(parent) || parent == declaredParent));
             parent = declaredParent;
         }
-        if (!IsPointer(parent)) return default;
+        if (!IsPointer(parent))
+        {
+            uninitialized = roots == Roots.Current ? type == (0x20000001u | (45929u << 1))
+                : (IsLazyType(type) || IsLazyType(parent)) && (type == 0 || IsLazyType(type)) && (parent == 0 || IsLazyType(parent));
+            return default;
+        }
         CheckType(parent, "SingletonMonoBehaviour`1", "Torappu");
+        verified = IsPointer(type);
         var singleton = Long(parent + StaticFields);
-        if (singleton == 0) return default;
+        if (singleton == 0) { uninitialized = true; return default; }
+        Require(IsPointer(singleton));
         var controller = Long(singleton);
-        if (controller == 0) return default;
+        if (controller == 0) { uninitialized = true; return default; }
         var klass = ObjectType(controller, "BattleController", "Torappu.Battle");
         Require((!IsPointer(type) || klass == type) && Long(klass + ClassParent) == parent);
+        verified = true;
         return (singleton, controller);
     }
+
+    private static bool IsLazyType(long value) => value is >= 0x20000001 and < 0x40000000 && (value & 1) != 0;
 
     private BattleUpdate ReadFrame()
     {
@@ -277,6 +323,7 @@ public sealed class ArknightsBattleReader : IDisposable
     private byte[] Bytes(long address, int count)
     {
         Require(count is >= 1 and <= 2048 && address >= 0x10000 && address < 0x7fffffffffff - count);
+        if (_replay != null) return _replay(address, count);
         var bytes = new byte[count];
         if (!ReadProcessMemory(_process, (nint)address, bytes, (nuint)count, out var read) || read != (nuint)count)
             throw new Win32Exception(Marshal.GetLastWin32Error());

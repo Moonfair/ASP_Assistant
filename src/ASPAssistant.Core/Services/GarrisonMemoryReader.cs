@@ -69,6 +69,29 @@ internal sealed partial class GarrisonMemoryReader(Func<long, int, byte[]> read,
         return snapshot;
     }
 
+    // Read just our own gameplay seat, independently of inventory/shop/HUD sampling.
+    // A reconnect must agree with the active multiplayer scene by both index and public UID.
+    internal (int Index, string Uid)? ReadLocalSeat(Func<(long Slot, long Controller)> findController)
+    {
+        _sample.Clear();
+        var root = findController();
+        if (root.Controller == 0 || Pointer(root.Controller + 16) == 0) return null;
+        long mode = Pointer(root.Controller + 376);
+        if (mode == 0 || !isObject(mode, "AutoChessGameMode", "")) return null;
+        long manager = FindManager(Pointer(root.Controller + 744));
+        if (manager == 0) return null;
+        long center = Pointer(manager + 64);
+        if (center == 0) return null;
+        CheckType(center, "AutoChessDataCenter", "Torappu.Battle.DataCenter");
+        int index = Number(center + 56);
+        long player = PlayerTable(Pointer(center + 248))?.GetValueOrDefault(index) ?? 0;
+        if (player == 0) return null;
+        CheckPlayer(player, index);
+        string? uid = Identifier(player + 24);
+        if (string.IsNullOrWhiteSpace(uid) || uid.Any(char.IsWhiteSpace) || !IsStable() || root != findController()) return null;
+        return (index, uid);
+    }
+
     private bool IsStable() => _sample.All(pair => pair.Value.AsSpan().SequenceEqual(read(pair.Key.Address, pair.Key.Length)));
 
     private Dictionary<string, string>? SelectedCharacters(long player)

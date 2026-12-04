@@ -198,8 +198,16 @@ public partial class App : Application
             try { _settingsManager.SaveSidePanelOpacity(opacity); }
             catch (Exception ex) { AppLogger.Error("Settings", "Could not save side panel opacity", ex); }
         });
-        _sidePanel.BattleData.Updated += update => gameStateVm.UpdateMemoryHud(update.Garrison);
-        _gameTarget.Changed += () => gameStateVm.SetHudSource(_gameTarget.Current?.Kind, memoryReadingAllowed);
+        _sidePanel.BattleData.Updated += update =>
+        {
+            gameStateVm.UpdateMemoryHud(update.Garrison);
+            _ocrScanner.ReadWindowsHudNumbers = gameStateVm.NeedsScreenNumbers;
+        };
+        _gameTarget.Changed += () =>
+        {
+            gameStateVm.SetHudSource(_gameTarget.Current?.Kind, memoryReadingAllowed);
+            _ocrScanner.ReadWindowsHudNumbers = gameStateVm.NeedsScreenNumbers;
+        };
         await _lineupSite.RestoreSessionAsync();
         _sidePanel.UseSideFilters = _settingsManager.LoadSideFilterLayout();
         _sidePanel.FilterLayoutChanged += side =>
@@ -403,10 +411,10 @@ public partial class App : Application
             bobVoice.Stop();
             _sidePanel.HideCannotSpeech();
             gameStateVm.SetHudSource(_gameTarget.Current?.Kind, allowed, targetChanged: false);
-            _ocrScanner.ReadWindowsHudNumbers = !allowed;
+            _ocrScanner.ReadWindowsHudNumbers = gameStateVm.NeedsScreenNumbers;
             _sidePanel.SetMemoryReadingAllowed(allowed);
         };
-        _ocrScanner.ReadWindowsHudNumbers = !memoryReadingAllowed;
+        _ocrScanner.ReadWindowsHudNumbers = gameStateVm.NeedsScreenNumbers;
         _sidePanel.SetMemoryReadingAllowed(memoryReadingAllowed);
         ConfigureGameSource();
         _sidePanel.Show();

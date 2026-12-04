@@ -243,6 +243,31 @@ public class GameRoomMemoryReaderTests
     }
 
     // The byte addresses below are fictitious. Field/array layouts are taken from the installed 2.7.91 x64 image.
+    [Fact]
+    public void CurrentLobbyGetsOwnSeatFromTheActivePreparePageWithoutLoginSdk()
+    {
+        var s=new Sample(); s.EnterLobby(); s.CurrentGameplayLayout();
+        var o=s.Read(); Assert.NotNull(o); Assert.Equal(("lobby", "00482","1001","博士甲","2002"),
+            (o.Phase,o.RoomId,o.SelfUid,o.Nickname,o.HostUid)); Assert.Equal(2,o.Members.Length);
+        s.StringField(0x64000+80,"not-seated"); Assert.Null(s.Read());
+    }
+
+    [Fact]
+    public void NewLobbyRejectsStalePrepareControllerAndInconsistentActiveRoom()
+    {
+        var s=new Sample(); s.EnterLobby(); s.CurrentGameplayLayout();
+        s.Pointer(0x63000+88,0x55500); Assert.Null(s.Read());
+        s.Pointer(0x63000+88,0x25000); s.StringField(0x38000+112,"99999"); Assert.Null(s.Read());
+    }
+
+    [Fact]
+    public void NewRoomListsDoNotRequireScreenNicknameOrAnyBattleFrame()
+    {
+        var s=new Sample(); s.EnterLobby(); s.CurrentGameplayLayout();
+        s.Pointer(0x17000+16,0);
+        Assert.Equal("博士甲",s.Read()?.Nickname);
+    }
+
     private sealed class Sample
     {
         private const string Game = "Torappu.UI.AutoChess", Server = Game + ".Server", Battle = "Torappu.Battle.AutoChess";
@@ -382,6 +407,20 @@ public class GameRoomMemoryReaderTests
             Pointer(0x60000 + 32, 0x61000); Obj(0x61000, "AutoChessSoloMatchingDialog", Game);
             Byte(0x61000 + 48, 0); Number(0x61000 + 80, 42); Pointer(0x61000 + 152, 0x62000);
             Obj(0x62000, "AutoChessMultiMatchViewModel", Game); Number(0x62000 + 20, 1); Number(0x62000 + 24, 0);
+        }
+
+        public void CurrentGameplayLayout()
+        {
+            void Move(int from,int to)
+            {
+                Pointer(Module+to,BitConverter.ToInt64(Bytes(Module+from,8))); Pointer(Module+from,0);
+            }
+            Move(0x8b68e20,147702624); Move(0x8b47130,147591080); Move(0x8c61c70,147056400);
+            Pointer(Module+0x8b03820,0);
+            Obj(0x25000,"AutoChessPreparePage",Game);
+            Pointer(0x25000+248,0x63000);Obj(0x63000,"AutoChessPrepareController",Game);
+            Pointer(0x63000+88,0x25000);Pointer(0x63000+152,0x64000);
+            Obj(0x64000,"AutoChessPrepareModel",Game);StringField(0x64000+80,"1001");
         }
 
         public GameRoomObservation? Read(GarrisonSnapshot? garrison = null, int moduleSize = 226140160)

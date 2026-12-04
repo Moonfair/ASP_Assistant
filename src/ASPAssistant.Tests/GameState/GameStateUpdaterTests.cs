@@ -16,7 +16,7 @@ public class GameStateUpdaterTests
         vm.SetHudSource(GameTargetKind.Windows, memoryReadingAllowed: true);
         var screen = new Core.GameState.GameState { Hud = new GarrisonHud(1, 2, 99, 7) };
         vm.UpdateFromGameState(screen);
-        Assert.Null(vm.Hud.Round);
+        Assert.Equal(screen.Hud, vm.Hud);
         var snapshot = new GarrisonSnapshot(12, 0, 8, 3, 98,
             new(5, 0, 7, 2, 0, []), [], [], [], []);
         vm.UpdateMemoryHud(snapshot);
@@ -27,7 +27,7 @@ public class GameStateUpdaterTests
         Assert.Equal(0, vm.Hud.Gold);
         vm.UpdateMemoryHud(null);
         vm.UpdateFromGameState(screen);
-        Assert.Null(vm.Hud.Gold);
+        Assert.Equal(99, vm.Hud.Gold);
         vm.SetHudSource(GameTargetKind.Windows, memoryReadingAllowed: false);
         Assert.Null(vm.Hud.Round);
         vm.UpdateFromGameState(screen);
@@ -37,6 +37,20 @@ public class GameStateUpdaterTests
         vm.UpdateMemoryHud(snapshot);
         vm.UpdateFromGameState(screen);
         Assert.Equal(screen.Hud, vm.Hud);
+    }
+
+    [Fact]
+    public void SameRoundScreenFillsOnlyMissingValuesAndNeverLeaksAcrossTargetsOrRounds()
+    {
+        var vm=new GameStateViewModel();vm.SetHudSource(GameTargetKind.Windows,true);
+        var screen=new Core.GameState.GameState { Hud = new(12,4,50,3) };
+        vm.UpdateFromGameState(screen);
+        vm.UpdateMemoryHud(new(12,0,null,null,0,null,null,null,null,null));
+        Assert.Equal(new GarrisonHud(12,4,0,3),vm.Hud);
+        vm.UpdateMemoryHud(new(13,0,null,null,0,null,null,null,null,null));
+        Assert.Equal(new GarrisonHud(13,null,0,null),vm.Hud); Assert.Equal(17, vm.Hud.NextRoundGold);
+        vm.SetHudSource(GameTargetKind.Windows,true); Assert.Equal(default, vm.Hud);
+        vm.UpdateMemoryHud(null);Assert.Equal(default, vm.Hud);
     }
 
     [Fact]
